@@ -1,0 +1,14 @@
+steps:
+- name: python:3.12-slim
+  entrypoint: bash
+  args:
+  - -ec
+  - |
+    apt-get update
+    apt-get install -y --no-install-recommends gnupg
+    python -m compileall -q odin
+    python odin/tests/test_pipeline.py -v
+    python -m pip install PyYAML
+    cd odin && python tests/check_triggers.py
+options:
+  logging: CLOUD_LOGGING_ONLY
