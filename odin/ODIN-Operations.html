@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Odin audience operations</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Odin audience operations</h1>
+</header>
+<h2 id="purpose">Purpose</h2>
+<p>Update Google Ads and Meta audiences from full client snapshots. The
+schedule starts a workflow every two days. A single run can create new
+audiences and update existing audiences.</p>
+<p><strong>To investigate an alert, open Workflows first.</strong> Copy
+the execution ID. Run query 1 below. Check the last event and the next
+retry time before you start another run.</p>
+<h2 id="input">Input</h2>
+<p>The client places encrypted files in a Cloud Storage inbox. Use the
+configured prefix. Do not add subfolders below it.</p>
+<p>Example file name
+<code>EMAIL_SAMPLE_AUDIENCE_GMP_20250101_120000.csv.gpg</code></p>
+<table>
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>EMAIL</td>
+<td>Identifier type. The other types are PHONENUMBER and DEVICEID.</td>
+</tr>
+<tr class="even">
+<td>SAMPLE_AUDIENCE</td>
+<td>Audience name. The name can contain underscores.</td>
+</tr>
+<tr class="odd">
+<td>GMP</td>
+<td>Google Ads. META selects Meta.</td>
+</tr>
+<tr class="even">
+<td>20250101_120000</td>
+<td>Snapshot date and time. The service uses this value to select the
+newest file.</td>
+</tr>
+</tbody>
+</table>
+<p>The CSV has one value per line and no header. Email and phone values
+must have 64 hexadecimal characters. The service keeps the hashes. It
+does not hash them again. Device IDs use the UUID format.</p>
+<p>A stream is one combination of platform, audience name and identifier
+type. The service keeps email and phone streams separate. A baseline is
+the last snapshot that completed for one destination account.</p>
+<h2 id="service-configuration">Service configuration</h2>
+<p>Use a separate service account for each Cloud Run service. Only the
+decryption service needs the client bucket and GPG secrets. Google Ads
+needs the Google credential. Meta needs the Meta token. All three
+services read the same routing secret and use the working bucket. Limit
+access to the secrets each service needs.</p>
+<p>The decryption service selects snapshots that need a Google refresh.
+Keep REFRESH_DAYS equal in the decryption and Google Ads triggers. Both
+uploaders can validate older snapshots. Keep MAX_INVALID_PCT equal
+across all three services. Set MAX_REMOVAL_PCT in each upload trigger.
+Check TRIGGERS.md for the full list.</p>
+<h2 id="process-flow">Process flow</h2>
+<p>Workflows controls the queue and the wait times. It can process two
+jobs at a time. The Cloud Run services use the same Python files for
+storage, progress and recovery. This is why the workflow has fewer
+steps.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Component</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1. Find files</td>
+<td>Decryption service</td>
+<td>Read the inbox and the account routes. Skip source generations that
+already have a receipt.</td>
+</tr>
+<tr class="even">
+<td>2. Transfer</td>
+<td>shared/store.py</td>
+<td>Copy the specified generation to the working bucket. Check the byte
+count and CRC32C. Apply the source deletion setting.</td>
+</tr>
+<tr class="odd">
+<td>3. Select</td>
+<td>shared/engine.py</td>
+<td>Check pending work first. Select the latest eligible snapshot for
+each stream. Move older unused files to outdated/.</td>
+</tr>
+<tr class="even">
+<td>4. Prepare</td>
+<td>Decryption service</td>
+<td>Decrypt the file. Validate, sort and remove duplicate values.
+Compare the result with each available baseline.</td>
+</tr>
+<tr class="odd">
+<td>5. Upload</td>
+<td>Google Ads or Meta service</td>
+<td>Look up the audience ID. Create a new audience if both the mapping
+and the prior baseline are absent. Save progress after each batch.</td>
+</tr>
+<tr class="even">
+<td>6. Check</td>
+<td>Upload service</td>
+<td>Check the platform result. Save each successful account separately.
+A submitted batch does not prove completion.</td>
+</tr>
+<tr class="odd">
+<td>7. Close</td>
+<td>Shared application code</td>
+<td>Archive the encrypted file after all required accounts complete.
+Remove temporary files for this attempt. Workflows reports a failure if
+an error remains.</td>
+</tr>
+</tbody>
+</table>
+<p>Files that arrive after discovery wait for the next run. Do not
+change account routes during a run.</p>
+<h2 id="where-the-files-go">Where the files go</h2>
+<p>These paths use the default trigger values. A UID identifies one
+processing attempt.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Location</th>
+<th>What to check</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Client bucket</td>
+<td>The default setting keeps the source file. Set
+<code>_DELETE_VERIFIED_SOURCE</code> to <code>true</code> to delete only
+the generation that passed verification. This change does not remove
+files that already have receipts.</td>
+</tr>
+<tr class="even">
+<td>encrypted/</td>
+<td>The working copy of the GPG file. A transfer between buckets uses a
+verified copy and optional deletion. The service uses a move operation
+for changes of location within the working bucket.</td>
+</tr>
+<tr class="odd">
+<td>state-v2/receipts/</td>
+<td>Proof that the service handled a source generation. A receipt does
+not confirm an upload.</td>
+</tr>
+<tr class="even">
+<td>decrypted/&lt;uid&gt;/</td>
+<td>The temporary CSV from GPG.</td>
+</tr>
+<tr class="odd">
+<td>staging/&lt;uid&gt;/</td>
+<td>The sorted snapshot and the lists of additions and removals.</td>
+</tr>
+<tr class="even">
+<td>processed/</td>
+<td>The normalized CSV appears after the first account succeeds. Check
+each account before you report success.</td>
+</tr>
+<tr class="odd">
+<td>processed/encrypted/</td>
+<td>The original encrypted file after all required accounts
+complete.</td>
+</tr>
+<tr class="even">
+<td>outdated/</td>
+<td>Older snapshots that the service did not need.</td>
+</tr>
+<tr class="odd">
+<td>error/&lt;uid&gt;/</td>
+<td>Files that failed decryption, data checks or the removal check
+before publication.</td>
+</tr>
+<tr class="even">
+<td>state-v2/streams/&lt;stream&gt;</td>
+<td>Current job, progress, account baselines and any reason for a block.
+Use read access only.</td>
+</tr>
+</tbody>
+</table>
+<p>Do not delete a checkpoint or a snapshot that a checkpoint
+references. Check the configured bucket location separately from the
+Cloud Run region.</p>
+<h2 id="how-each-platform-updates-an-audience">How each platform updates
+an audience</h2>
+<p><strong>Google Ads.</strong> The service sends the full list for a
+new audience. For an existing baseline, it sends additions and removals
+separately. It refreshes the full list after 365 days by default. Up to
+four accounts can share a request when their upload plans match. The
+default batch size is 10,000 identifiers. The service checks each
+destination through the Data Manager API. The default check interval is
+30 minutes.</p>
+<p>If an existing Google list has no usable baseline, the service can
+add all current members. It cannot identify all past members to remove.
+Check <code>historical_membership_unknown</code>. The service also holds
+removals from inferred legacy data by default. Check
+<code>legacy_removals_held</code> before you assume the audience matches
+the file.</p>
+<p><strong>Meta.</strong> The service replaces the audience with the
+full snapshot. It saves the session ID, batch number and file offset.
+Only the last batch has the final flag. Each batch contains up to 10,000
+values. The service checks the audience status after the final batch. By
+default, it stops an existing audience replacement if the baseline is
+missing.</p>
+<h2 id="what-to-do-when-a-run-stops-or-waits">What to do when a run
+stops or waits</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Signal</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>retry_pending or quota_wait</td>
+<td>Check next_retry_at. Let the current execution continue. A temporary
+rate limit has INFO severity. Check for retry_resumed after the
+wait.</td>
+</tr>
+<tr class="even">
+<td>retry_exhausted</td>
+<td>Check reason, API code and attempt count. Check the provider quota
+before you schedule more work.</td>
+</tr>
+<tr class="odd">
+<td>transfer_failed</td>
+<td>Check the source prefix, file name, object generation and
+permissions in both buckets. Check for a different file with the same
+name.</td>
+</tr>
+<tr class="even">
+<td>invalid_data or decrypt_failed</td>
+<td>Check the key version, passphrase, file format and row counts. The
+default rejects a file with no valid rows or more than 5% invalid
+rows.</td>
+</tr>
+<tr class="odd">
+<td>removal_hold</td>
+<td>Compare the new file with the baseline. The default stops a removal
+of more than 30% of prior members. Ask the file owner to confirm the
+snapshot.</td>
+</tr>
+<tr class="even">
+<td>auth or permission</td>
+<td>Check the service identity, secret version and destination account
+access. Never paste a token into the logs.</td>
+</tr>
+<tr class="odd">
+<td>missing_meta_baseline or ambiguous_registry</td>
+<td>Check the account mapping and the last successful CSV. Confirm the
+audience ID before you permit a replacement.</td>
+</tr>
+<tr class="even">
+<td>uncertain, partial or session_expired</td>
+<td>Check the provider request or session ID and the saved checkpoint.
+Ask the application owner to reconcile the result. Do not resend a final
+batch or clear the block by hand.</td>
+</tr>
+<tr class="odd">
+<td>No event in BigQuery</td>
+<td>Check Workflows execution history and Cloud Run logs. Look for an
+invocation error or event_sink_failed. A service that did not start
+cannot write a pipeline event.</td>
+</tr>
+</tbody>
+</table>
+<p>The default rate limit waits are 1, 2, 4, 8, 16 and 30 minutes. Later
+waits stay at 30 minutes. The service adds up to 10 seconds and honors
+longer provider delays. It allows up to 14 rate limit waits in a failure
+sequence. A daily Google quota can delay the run until 00:02 Pacific
+time the next day. The service allows up to two such waits.</p>
+<p>For temporary read errors, the waits are 5, 10, 20, 40 and 60
+minutes. Workflows can retry a temporary service invocation error eight
+times. The default Meta upload session limit in the application is 5,250
+seconds. A long wait can exceed that limit. The service stops if it
+cannot confirm the result of a write.</p>
+<h2 id="where-to-look">Where to look</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Location</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Did the schedule start?</td>
+<td>Cloud Scheduler job history, then Workflows executions. Check the
+start time, execution ID and failed step.</td>
+</tr>
+<tr class="even">
+<td>What caused a Teams alert?</td>
+<td>Check the log entry at the alert time. Use the execution ID and
+stream to find related events. The existing log monitor sends Teams
+alerts.</td>
+</tr>
+<tr class="odd">
+<td>Which account is incomplete?</td>
+<td>BigQuery status. Compare customerid with the expected routes. A
+missing row can mean the service stopped before account setup.</td>
+</tr>
+<tr class="even">
+<td>Which batch did the platform receive?</td>
+<td>BigQuery chunk_log. Check request_id and operation_type. Confirm the
+result with the provider.</td>
+</tr>
+<tr class="odd">
+<td>Which audience did the service use?</td>
+<td>BigQuery audience_registry. Check platform, customer_id,
+audience_name and audience_type together.</td>
+</tr>
+<tr class="even">
+<td>Which revision or setting changed?</td>
+<td>Cloud Build history and Cloud Run revision details. Compare the
+trigger with TRIGGERS.md.</td>
+</tr>
+</tbody>
+</table>
+<p>In Logs Explorer, replace EXECUTION_ID with the ID from Workflows.
+Remove the execution filter if the service did not start. For a log
+entry without an ID, filter by time and service name.</p>
+<pre class="text"><code>resource.type=&quot;cloud_run_revision&quot;
+jsonPayload.execution_id=&quot;EXECUTION_ID&quot;</code></pre>
+<h2 id="bigquery-checks">BigQuery checks</h2>
+<p>Run one query at a time in the dataset location. The examples use a
+sample test dataset. Change the project, dataset and table names for
+other clients. Replace EXECUTION_ID in queries 1 to 3. Use the CSV name
+without the GPG extension in query 5.</p>
+<h3 id="1-trace-one-execution">1. Trace one execution</h3>
+<p>Read the events in time order. Use stream to follow one audience. Use
+request_id to match a batch with a platform request.</p>
+<pre class="sql"><code>SELECT ts, stream, filename, platform, accounts, phase, event, severity,
+       reason, attempt, next_retry_at, http_status, api_code,
+       operation, batch, request_id
+FROM `YOUR_PROJECT_ID.test.pipeline_events`
+WHERE execution_id = &#39;EXECUTION_ID&#39;
+ORDER BY ts, event_id;</code></pre>
+<h3 id="2-check-account-results">2. Check account results</h3>
+<p>This table shows the current status for a file and account. Use the
+event history for an earlier execution if a later run updated the
+row.</p>
+<pre class="sql"><code>SELECT filename, platform, customerid, status, updated_at
+FROM `YOUR_PROJECT_ID.test.status`
+WHERE execution_id = &#39;EXECUTION_ID&#39;
+ORDER BY filename, customerid;</code></pre>
+<h3 id="3-check-the-last-record-for-each-batch">3. Check the last record
+for each batch</h3>
+<p>Use the Meta session ID or Google request ID to check a provider
+response. A missing batch record can also indicate a log write failure.
+Check for chunk_audit_failed.</p>
+<pre class="sql"><code>SELECT timestamp, file_name, platform, customer_id, operation_type,
+       request_id, chunk_number, status, retry_count
+FROM `YOUR_PROJECT_ID.test.chunk_log`
+WHERE execution_id = &#39;EXECUTION_ID&#39;
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY file_name, platform, customer_id, operation_type,
+               request_id, chunk_number
+  ORDER BY timestamp DESC
+) = 1
+ORDER BY timestamp DESC;</code></pre>
+<h3 id="4-find-the-destination-audience">4. Find the destination
+audience</h3>
+<p>Replace SAMPLE_AUDIENCE and EMAIL as necessary. Older rows can have a
+null platform. Check for more than one audience ID for the same account
+and type.</p>
+<pre class="sql"><code>SELECT platform, customer_id, audience_name, audience_type,
+       audience_id, last_updated
+FROM `YOUR_PROJECT_ID.test.audience_registry`
+WHERE audience_name = &#39;SAMPLE_AUDIENCE&#39; AND audience_type = &#39;EMAIL&#39;
+ORDER BY customer_id, last_updated DESC;</code></pre>
+<h3 id="5-check-the-account-log-for-one-file">5. Check the account log
+for one file</h3>
+<p>The destination field uses GMP for Google Ads and FB for Meta.</p>
+<pre class="sql"><code>SELECT ts, destination, operation, result, log
+FROM `YOUR_PROJECT_ID.test.log`
+WHERE filename = &#39;EMAIL_SAMPLE_AUDIENCE_GMP_20250101_120000.csv&#39;
+ORDER BY ts DESC
+LIMIT 100;</code></pre>
+<h3 id="6-find-recent-problems-without-an-execution-id">6. Find recent
+problems without an execution ID</h3>
+<p>This query includes temporary waits. Use query 1 to check if the
+service recovered.</p>
+<pre class="sql"><code>SELECT ts, execution_id, filename, platform, phase, accounts,
+       event, reason, attempt, next_retry_at
+FROM `YOUR_PROJECT_ID.test.pipeline_events`
+WHERE ts &gt;= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 7 DAY)
+  AND (severity IN (&#39;ERROR&#39;, &#39;WARNING&#39;)
+       OR event IN (&#39;retry_pending&#39;, &#39;quota_wait&#39;))
+ORDER BY ts DESC
+LIMIT 500;</code></pre>
+<h2 id="close-an-incident">Close an incident</h2>
+<p>Confirm the final workflow result. Check all expected destination
+accounts and any warnings about old membership. Record the execution ID,
+file name, account, request ID and outcome. Keep customer data and
+secret values out of the incident report.</p>
+</body>
+</html>
