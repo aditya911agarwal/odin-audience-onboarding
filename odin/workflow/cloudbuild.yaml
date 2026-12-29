@@ -1,0 +1,35 @@
+substitutions:
+  _REGION: europe-west1
+  _WORKFLOW_NAME: ''
+  _WORKFLOW_SA: ''
+  _DECRYPT_SERVICE: odin-decryption
+  _GADS_SERVICE: odin-gads-service
+  _META_SERVICE: odin-fb-service
+  _ALERT_SECONDS: '57600'
+steps:
+- name: gcr.io/google.com/cloudsdktool/cloud-sdk
+  entrypoint: bash
+  env:
+    - REGION=${_REGION}
+    - WF=${_WORKFLOW_NAME}
+    - SA=${_WORKFLOW_SA}
+    - DECRYPT=${_DECRYPT_SERVICE}
+    - GADS=${_GADS_SERVICE}
+    - META=${_META_SERVICE}
+    - ALERT=${_ALERT_SECONDS}
+  args:
+  - -ceu
+  - |
+    test -n "$$WF" && test -n "$$SA" || exit 2
+    get_cloud_run_url() {
+      gcloud run services describe "$$1" --project="$PROJECT_ID" --region="$$REGION" --format='value(status.url)'
+    }
+    d=$$(get_cloud_run_url "$$DECRYPT")
+    g=$$(get_cloud_run_url "$$GADS")
+    m=$$(get_cloud_run_url "$$META")
+    for u in "$$d" "$$g" "$$m"; do [[ "$$u" == https://*.run.app ]] || exit 3; done
+    [[ "$$d" != "$$g" && "$$d" != "$$m" && "$$m" != "$$g" ]] || exit 4
+    cp odin/workflow/odin-push-workflow.txt /tmp/pipeline.yaml
+    gcloud workflows deploy "$$WF" --project="$PROJECT_ID" --location="$$REGION" --source=/tmp/pipeline.yaml --service-account="$$SA" --set-env-vars="DECRYPT_URL=$$d,GADS_URL=$$g,META_URL=$$m,ALERT_SECONDS=$$ALERT"
+options:
+  logging: CLOUD_LOGGING_ONLY
