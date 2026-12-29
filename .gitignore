@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.gpg
+*.asc
+*.pem
+*.key
+*.p12
+*.csv
+*.json
+*.log
+.DS_Store
