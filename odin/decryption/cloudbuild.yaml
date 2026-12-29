@@ -1,0 +1,114 @@
+steps:
+- id: Check-trigger-settings
+  name: python:3.12-slim
+  entrypoint: python
+  env:
+  - _SERVICE_NAME=${_SERVICE_NAME}
+  - _DEPLOY_REGION=${_DEPLOY_REGION}
+  - _AR_PROJECT_ID=${_AR_PROJECT_ID}
+  - _AR_HOSTNAME=${_AR_HOSTNAME}
+  - _AR_REPOSITORY=${_AR_REPOSITORY}
+  - _SA_RUNNER=${_SA_RUNNER}
+  - _GCS_BUCKET_NAME=${_GCS_BUCKET_NAME}
+  - _SOURCE_BUCKET=${_SOURCE_BUCKET}
+  - _SOURCE_PREFIX=${_SOURCE_PREFIX}
+  - _DELETE_VERIFIED_SOURCE=${_DELETE_VERIFIED_SOURCE}
+  - _GCS_ENCRYPTED_PREFIX=${_GCS_ENCRYPTED_PREFIX}
+  - _GCS_DECRYPTED_PREFIX=${_GCS_DECRYPTED_PREFIX}
+  - _GCS_PROCESSED_PREFIX=${_GCS_PROCESSED_PREFIX}
+  - _GCS_ERROR_PREFIX=${_GCS_ERROR_PREFIX}
+  - _GCS_OUTDATED_PREFIX=${_GCS_OUTDATED_PREFIX}
+  - _GCS_STAGING_PREFIX=${_GCS_STAGING_PREFIX}
+  - _STATE_PREFIX=${_STATE_PREFIX}
+  - _BQ_DATASET_ID=${_BQ_DATASET_ID}
+  - _BQ_LOCATION=${_BQ_LOCATION}
+  - _BQ_TABLE_ID=${_BQ_TABLE_ID}
+  - _BQ_STATUS_TABLE=${_BQ_STATUS_TABLE}
+  - _SECRET_PRIVATE_KEY=${_SECRET_PRIVATE_KEY}
+  - _SECRET_PASSPHRASE=${_SECRET_PASSPHRASE}
+  - _MAX_INVALID_PCT=${_MAX_INVALID_PCT}
+  - _REFRESH_DAYS=${_REFRESH_DAYS}
+  - _REFRESH_ALERT_DAYS=${_REFRESH_ALERT_DAYS}
+  - _STALE_IN_PROGRESS_MINUTES=${_STALE_IN_PROGRESS_MINUTES}
+  - _ACCOUNTS_SECRET=${_ACCOUNTS_SECRET}
+  - _BQ_PIPELINE_EVENTS_TABLE=${_BQ_PIPELINE_EVENTS_TABLE}
+  args:
+  - -c
+  - |
+    import os,sys
+    missing=[k for k in sys.argv[1:] if not os.environ.get(k)]
+    if missing: sys.exit('Missing trigger substitutions: '+', '.join(missing))
+    if any('@@' in v for k,v in os.environ.items() if k.startswith('_')): sys.exit('Reserved environment delimiter')
+    if os.environ.get('_DELETE_VERIFIED_SOURCE','false') not in ('true','false'): sys.exit('Invalid source deletion setting')
+    if not 0 <= float(os.environ['_MAX_INVALID_PCT']) <= 100: sys.exit('Invalid row threshold')
+  - _AR_REPOSITORY
+  - _DEPLOY_REGION
+  - _SERVICE_NAME
+  - _SA_RUNNER
+  - _BQ_DATASET_ID
+  - _GCS_BUCKET_NAME
+  - _ACCOUNTS_SECRET
+  - _SECRET_PRIVATE_KEY
+  - _SECRET_PASSPHRASE
+- name: gcr.io/cloud-builders/docker
+  args:
+  - build
+  - -t
+  - ${_AR_HOSTNAME}/${_AR_PROJECT_ID}/${_AR_REPOSITORY}/${_SERVICE_NAME}:${BUILD_ID}
+  - -f
+  - odin/decryption/Dockerfile
+  - .
+- name: gcr.io/cloud-builders/docker
+  args:
+  - push
+  - ${_AR_HOSTNAME}/${_AR_PROJECT_ID}/${_AR_REPOSITORY}/${_SERVICE_NAME}:${BUILD_ID}
+- name: gcr.io/google.com/cloudsdktool/cloud-sdk
+  entrypoint: gcloud
+  args:
+  - run
+  - deploy
+  - ${_SERVICE_NAME}
+  - --image=${_AR_HOSTNAME}/${_AR_PROJECT_ID}/${_AR_REPOSITORY}/${_SERVICE_NAME}:${BUILD_ID}
+  - --region=${_DEPLOY_REGION}
+  - --service-account=${_SA_RUNNER}
+  - --ingress=internal
+  - --no-allow-unauthenticated
+  - --cpu=4
+  - --memory=4Gi
+  - --concurrency=1
+  - --min-instances=0
+  - --max-instances=10
+  - --timeout=300
+  - --set-env-vars=^@@^GCS_BUCKET_NAME=${_GCS_BUCKET_NAME}@@SOURCE_BUCKET=${_SOURCE_BUCKET}@@SOURCE_PREFIX=${_SOURCE_PREFIX}@@DELETE_VERIFIED_SOURCE=${_DELETE_VERIFIED_SOURCE}@@GCS_ENCRYPTED_PREFIX=${_GCS_ENCRYPTED_PREFIX}@@GCS_DECRYPTED_PREFIX=${_GCS_DECRYPTED_PREFIX}@@GCS_PROCESSED_PREFIX=${_GCS_PROCESSED_PREFIX}@@GCS_ERROR_PREFIX=${_GCS_ERROR_PREFIX}@@GCS_OUTDATED_PREFIX=${_GCS_OUTDATED_PREFIX}@@GCS_STAGING_PREFIX=${_GCS_STAGING_PREFIX}@@STATE_PREFIX=${_STATE_PREFIX}@@BQ_DATASET_ID=${_BQ_DATASET_ID}@@BQ_LOCATION=${_BQ_LOCATION}@@BQ_TABLE_ID=${_BQ_TABLE_ID}@@BQ_STATUS_TABLE=${_BQ_STATUS_TABLE}@@SECRET_PRIVATE_KEY=${_SECRET_PRIVATE_KEY}@@SECRET_PASSPHRASE=${_SECRET_PASSPHRASE}@@MAX_INVALID_PCT=${_MAX_INVALID_PCT}@@REFRESH_DAYS=${_REFRESH_DAYS}@@REFRESH_ALERT_DAYS=${_REFRESH_ALERT_DAYS}@@STALE_IN_PROGRESS_MINUTES=${_STALE_IN_PROGRESS_MINUTES}@@ACCOUNTS_SECRET=${_ACCOUNTS_SECRET}@@BQ_PIPELINE_EVENTS_TABLE=${_BQ_PIPELINE_EVENTS_TABLE}
+options:
+  logging: CLOUD_LOGGING_ONLY
+substitutions:
+  _SERVICE_NAME: odin-decryption
+  _DEPLOY_REGION: europe-west1
+  _AR_PROJECT_ID: ${PROJECT_ID}
+  _AR_HOSTNAME: europe-west1-docker.pkg.dev
+  _AR_REPOSITORY: ''
+  _SA_RUNNER: ''
+  _GCS_BUCKET_NAME: ''
+  _SOURCE_BUCKET: ''
+  _SOURCE_PREFIX: ''
+  _DELETE_VERIFIED_SOURCE: 'false'
+  _GCS_ENCRYPTED_PREFIX: encrypted/
+  _GCS_DECRYPTED_PREFIX: decrypted/
+  _GCS_PROCESSED_PREFIX: processed/
+  _GCS_ERROR_PREFIX: error/
+  _GCS_OUTDATED_PREFIX: outdated/
+  _GCS_STAGING_PREFIX: staging/
+  _STATE_PREFIX: state-v2/
+  _BQ_DATASET_ID: test
+  _BQ_LOCATION: EU
+  _BQ_TABLE_ID: log
+  _BQ_STATUS_TABLE: status
+  _SECRET_PRIVATE_KEY: ''
+  _SECRET_PASSPHRASE: ''
+  _MAX_INVALID_PCT: '5'
+  _REFRESH_DAYS: '365'
+  _REFRESH_ALERT_DAYS: '500'
+  _STALE_IN_PROGRESS_MINUTES: '60'
+  _ACCOUNTS_SECRET: ''
+  _BQ_PIPELINE_EVENTS_TABLE: pipeline_events
